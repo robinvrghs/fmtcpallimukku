@@ -70,8 +70,9 @@ export default function Sidebar() {
 
     const fetchNavigation = async () => {
       try {
+
         const response = await fetch(
-          `${API_URL}/pages/getnav.php`,
+          `${API_URL}/pages/getnav_admin.php`,
           {
             credentials: "include",
             cache: "no-store",
@@ -85,14 +86,22 @@ export default function Sidebar() {
           throw new Error("Unable to load pages");
         }
 
-        const data = await response.json();
+        const result = await response.json();
 
-        if (!Array.isArray(data)) {
-          throw new Error("Invalid navigation response");
+        if (
+          !response.ok ||
+          result.status !== true ||
+          !Array.isArray(result.categories)
+        ) {
+          throw new Error(
+            result.error ||
+            result.message ||
+            "Invalid navigation response"
+          );
         }
 
         if (active) {
-          setCategories(data);
+          setCategories(result.categories);
           setError("");
         }
 
