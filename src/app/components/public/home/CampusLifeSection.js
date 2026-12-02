@@ -206,15 +206,16 @@ export default function CampusLifeSection() {
                                         },
                                     }}
                                 >
-                                    <Image
+                                    <Box
+                                        component="img"
                                         src={item.image}
                                         alt={item.title}
-                                        fill
-                                        sizes="(max-width: 900px) 100vw, 50vw"
-                                        style={{
+                                        sx={{
+                                            position: "absolute",
+                                            inset: 0,
+                                            width: "100%",
+                                            height: "100%",
                                             objectFit: "cover",
-                                            transition:
-                                                "transform 0.5s ease",
                                         }}
                                     />
 
