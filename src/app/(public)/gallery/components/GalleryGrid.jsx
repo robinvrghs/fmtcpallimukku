@@ -120,7 +120,7 @@ export default function GalleryGrid({ events, onEventClick }) {
                                 }}
                             >
                                 <FontAwesomeIcon icon={faImages} />
-                                {event.photos.length} Photos
+                                {event.photoCount} Photos
                             </Box>
                         </Box>
 
