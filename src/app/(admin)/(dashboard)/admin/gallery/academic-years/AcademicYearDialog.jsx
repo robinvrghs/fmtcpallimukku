@@ -30,6 +30,7 @@ export default function AcademicYearDialog({
         start_date: "",
         end_date: "",
         is_current: false,
+        is_active: true,
     });
 
     const [error, setError] = useState("");
@@ -40,8 +41,12 @@ export default function AcademicYearDialog({
                 name: initialData?.name || "",
                 start_date: initialData?.start_date || "",
                 end_date: initialData?.end_date || "",
-                is_current: Boolean(initialData?.is_current),
+                is_current: Number(initialData?.is_current) === 1,
+                is_active: initialData
+                    ? Number(initialData.is_active) === 1
+                    : true,
             });
+
             setError("");
         }
     }, [open, initialData]);
@@ -72,14 +77,22 @@ export default function AcademicYearDialog({
             return;
         }
 
+        if (!form.is_active && form.is_current) {
+            setError("An inactive academic year cannot be current.");
+            return;
+        }
+
         try {
             await onSubmit({
                 ...form,
                 name: form.name.trim(),
                 is_current: form.is_current ? 1 : 0,
+                is_active: form.is_active ? 1 : 0,
             });
         } catch (err) {
-            setError(err?.message || "Unable to save academic year.");
+            setError(
+                err?.message || "Unable to save academic year."
+            );
         }
     };
 
@@ -113,6 +126,7 @@ export default function AcademicYearDialog({
                             fullWidth
                             required
                             disabled={loading}
+                            inputProps={{ maxLength: 20 }}
                         />
 
                         <TextField
@@ -155,10 +169,26 @@ export default function AcademicYearDialog({
                                             e.target.checked
                                         )
                                     }
-                                    disabled={loading}
+                                    disabled={loading || !form.is_active}
                                 />
                             }
                             label="Set as current academic year"
+                        />
+
+                        <FormControlLabel
+                            control={
+                                <Switch
+                                    checked={form.is_active}
+                                    onChange={(e) =>
+                                        handleChange(
+                                            "is_active",
+                                            e.target.checked
+                                        )
+                                    }
+                                    disabled={loading}
+                                />
+                            }
+                            label="Active academic year"
                         />
                     </Stack>
                 </DialogContent>
