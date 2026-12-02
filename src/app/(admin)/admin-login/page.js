@@ -38,7 +38,6 @@ const validationSchema = yup.object({
         .required('Email is required'),
     password: yup
         .string()
-        .min(8, 'Minimum 8 characters')
         .required('Password is required'),
 });
 
@@ -131,10 +130,13 @@ export default function SignIn() {
 
                 const result = await response.json();
 
-                if (!response.ok || !result.success) {
+                if (!response.ok || result.status !== true) {
                     showSnackbar(
                         'error',
-                        result.message || 'Invalid email or password'
+                        result.data?.message ||
+                        result.data?.error ||
+                        result.message ||
+                        'Invalid email or password'
                     );
                     return;
                 }

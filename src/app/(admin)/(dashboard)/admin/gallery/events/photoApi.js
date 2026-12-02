@@ -1,12 +1,19 @@
 
 const API_URL = "https://fmtcpallimukku.ac.in/api/gallery/photos";
 
-async function request(endpoint, {
-    method = "GET",
-    data = null,
-    csrfToken = null,
-    params = null,
-} = {}) {
+// =====================================
+// COMMON API REQUEST
+// =====================================
+
+async function request(
+    endpoint,
+    {
+        method = "GET",
+        data = null,
+        csrfToken = null,
+        params = null,
+    } = {}
+) {
     const headers = {
         Accept: "application/json",
     };
@@ -20,9 +27,14 @@ async function request(endpoint, {
         window.location.origin
     );
 
+    // Query parameters
     if (params) {
         Object.entries(params).forEach(([key, value]) => {
-            if (value !== undefined && value !== null && value !== "") {
+            if (
+                value !== undefined &&
+                value !== null &&
+                value !== ""
+            ) {
                 url.searchParams.set(key, value);
             }
         });
@@ -35,6 +47,7 @@ async function request(endpoint, {
         cache: "no-store",
     };
 
+    // FormData
     if (data) {
         const formData = new FormData();
 
@@ -43,7 +56,9 @@ async function request(endpoint, {
 
             if (Array.isArray(value)) {
                 value.forEach((item) => {
-                    formData.append(`${key}[]`, item);
+                    if (item !== undefined && item !== null) {
+                        formData.append(`${key}[]`, item);
+                    }
                 });
             } else {
                 formData.append(key, value);
@@ -65,29 +80,41 @@ async function request(endpoint, {
 
     if (!response.ok || result.status === false) {
         throw new Error(
-            result.message || "Something went wrong. Please try again."
+            result.message ||
+            "Something went wrong. Please try again."
         );
     }
 
     return result;
 }
 
-// Get photos belonging to an event
+// =====================================
+// GET EVENT PHOTOS
+// =====================================
+
 export const getEventPhotos = ({
     event_id,
     page = 1,
-    per_page = 30,
-} = {}) =>
-    request("photo_list.php", {
+    limit,
+    per_page,
+} = {}) => {
+
+    // Support both the new "limit" and older "per_page" argument.
+    const pageLimit = limit ?? per_page ?? 30;
+
+    return request("photo_list.php", {
         params: {
             event_id,
             page,
-            limit: per_page,
+            limit: pageLimit,
         },
     });
+};
 
+// =====================================
+// UPLOAD MULTIPLE PHOTOS
+// =====================================
 
-// Upload multiple photos
 export const uploadEventPhotos = async ({
     event_id,
     photos,
@@ -95,26 +122,36 @@ export const uploadEventPhotos = async ({
     alt_texts = [],
     csrfToken,
 }) => {
+
+    if (!event_id) {
+        throw new Error("Event ID is required.");
+    }
+
     if (!photos?.length) {
         throw new Error("Please select at least one photo.");
     }
 
     if (photos.length > 30) {
-        throw new Error("You can upload a maximum of 30 photos at a time.");
+        throw new Error(
+            "You can upload a maximum of 30 photos at a time."
+        );
     }
 
     const formData = new FormData();
 
     formData.append("event_id", event_id);
 
+    // PHP expects $_FILES['photos']
     photos.forEach((photo) => {
         formData.append("photos[]", photo);
     });
 
+    // PHP expects $_POST['captions']
     captions.forEach((caption) => {
         formData.append("captions[]", caption);
     });
 
+    // PHP expects $_POST['alt_texts']
     alt_texts.forEach((altText) => {
         formData.append("alt_texts[]", altText);
     });
@@ -130,6 +167,7 @@ export const uploadEventPhotos = async ({
                     : {}),
             },
             credentials: "include",
+            cache: "no-store",
             body: formData,
         }
     );
@@ -151,8 +189,10 @@ export const uploadEventPhotos = async ({
     return result;
 };
 
+// =====================================
+// UPDATE PHOTO DETAILS
+// =====================================
 
-// Update photo caption and alt text
 export const updateEventPhoto = (data, csrfToken) =>
     request("photo_update.php", {
         method: "POST",
@@ -160,15 +200,23 @@ export const updateEventPhoto = (data, csrfToken) =>
         csrfToken,
     });
 
-// Delete a photo
+// =====================================
+// DELETE PHOTO
+// =====================================
+
 export const deleteEventPhoto = (id, csrfToken) =>
     request("photo_delete.php", {
         method: "POST",
-        data: { id },
+        data: {
+            id,
+        },
         csrfToken,
     });
 
-// Reorder photos
+// =====================================
+// REORDER PHOTOS
+// =====================================
+
 export const reorderEventPhotos = (
     event_id,
     photoIds,

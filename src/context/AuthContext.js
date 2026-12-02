@@ -13,6 +13,17 @@ const API_URL = 'https://fmtcpallimukku.ac.in/api';
 
 const AuthContext = createContext(null);
 
+const isApiSuccess = (response, result) => {
+    return response.ok && (
+        result.status === true ||
+        result.success === true
+    );
+};
+
+const getPayload = (result) => {
+    return result.data ?? result;
+};
+
 export const AuthProvider = ({ children }) => {
     const [authenticated, setAuthenticated] = useState(false);
     const [admin, setAdmin] = useState(null);
@@ -31,17 +42,19 @@ export const AuthProvider = ({ children }) => {
             });
 
             const result = await response.json();
+            const data = getPayload(result);
 
             if (
-                response.ok &&
-                result.success &&
-                result.authenticated
+                isApiSuccess(response, result) &&
+                data.authenticated === true
             ) {
                 setAuthenticated(true);
+
                 setAdmin({
-                    id: result.admin_id,
+                    id: data.admin_id ?? data.id,
                 });
-                setCsrfToken(result.csrf_token);
+
+                setCsrfToken(data.csrf_token ?? null);
 
                 return true;
             }
@@ -60,6 +73,7 @@ export const AuthProvider = ({ children }) => {
             setCsrfToken(null);
 
             return false;
+
         } finally {
             setLoading(false);
         }
@@ -79,8 +93,10 @@ export const AuthProvider = ({ children }) => {
 
             const result = await response.json();
 
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || 'Logout failed');
+            if (!isApiSuccess(response, result)) {
+                throw new Error(
+                    result.message || 'Logout failed'
+                );
             }
 
             setAuthenticated(false);
@@ -88,6 +104,7 @@ export const AuthProvider = ({ children }) => {
             setCsrfToken(null);
 
             return true;
+
         } catch (error) {
             console.error('Logout error:', error);
             throw error;
@@ -118,7 +135,9 @@ export const useAuth = () => {
     const context = useContext(AuthContext);
 
     if (!context) {
-        throw new Error('useAuth must be used inside AuthProvider');
+        throw new Error(
+            'useAuth must be used inside AuthProvider'
+        );
     }
 
     return context;

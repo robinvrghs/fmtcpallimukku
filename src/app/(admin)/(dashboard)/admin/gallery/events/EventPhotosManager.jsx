@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import {
     Alert,
     Box,
@@ -21,6 +22,7 @@ import {
 } from "@mui/material";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+
 import {
     faArrowLeft,
     faCloudArrowUp,
@@ -58,15 +60,47 @@ import {
     reorderEventPhotos,
 } from "./photoApi";
 
+// =====================================
+// CONFIGURATION
+// =====================================
+
+const UPLOAD_BASE_URL = "https://fmtcpallimukku.ac.in/";
+
+const MAX_FILES = 30;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_TEXT_LENGTH = 255;
+const PAGE_SIZE = 100;
+
+const ALLOWED_FILE_TYPES = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+];
+
 const EMPTY_FORM = {
     caption: "",
     alt_text: "",
 };
 
+// =====================================
+// IMAGE URL HELPER
+// =====================================
+
+const getImageUrl = (path) => {
+    if (!path) return "";
+
+    return `${UPLOAD_BASE_URL}${String(path).replace(/^\/+/, "")}`;
+};
+
+// =====================================
+// SORTABLE PHOTO CARD
+// =====================================
+
 function SortablePhoto({
     photo,
     onEdit,
     onDelete,
+    disabled = false,
 }) {
     const {
         attributes,
@@ -77,6 +111,7 @@ function SortablePhoto({
         isDragging,
     } = useSortable({
         id: String(photo.id),
+        disabled,
     });
 
     const style = {
@@ -105,7 +140,7 @@ function SortablePhoto({
             >
                 <Box
                     component="img"
-                    src={`/${String(photo.image_path || "").replace(/^\/+/, "")}`}
+                    src={getImageUrl(photo.image_path)}
                     alt={photo.alt_text || photo.caption || "Gallery photo"}
                     sx={{
                         width: "100%",
@@ -115,17 +150,20 @@ function SortablePhoto({
                     }}
                 />
 
+                {/* Drag handle */}
+
                 <IconButton
                     {...attributes}
                     {...listeners}
                     size="small"
-                    aria-label="Drag to reorder"
+                    disabled={disabled}
+                    aria-label="Drag to reorder photo"
                     sx={{
                         position: "absolute",
                         top: 8,
                         left: 8,
                         bgcolor: "rgba(255,255,255,0.9)",
-                        cursor: "grab",
+                        cursor: disabled ? "default" : "grab",
                         "&:hover": {
                             bgcolor: "white",
                         },
@@ -133,6 +171,8 @@ function SortablePhoto({
                 >
                     <FontAwesomeIcon icon={faGripVertical} />
                 </IconButton>
+
+                {/* Actions */}
 
                 <Stack
                     direction="row"
@@ -145,25 +185,31 @@ function SortablePhoto({
                 >
                     <IconButton
                         size="small"
+                        disabled={disabled}
                         onClick={() => onEdit(photo)}
+                        aria-label="Edit photo"
                         sx={{
                             bgcolor: "rgba(255,255,255,0.9)",
-                            "&:hover": { bgcolor: "white" },
+                            "&:hover": {
+                                bgcolor: "white",
+                            },
                         }}
-                        aria-label="Edit photo"
                     >
                         <FontAwesomeIcon icon={faPen} />
                     </IconButton>
 
                     <IconButton
                         size="small"
+                        disabled={disabled}
                         onClick={() => onDelete(photo)}
+                        aria-label="Delete photo"
                         sx={{
                             bgcolor: "rgba(255,255,255,0.9)",
                             color: "error.main",
-                            "&:hover": { bgcolor: "white" },
+                            "&:hover": {
+                                bgcolor: "white",
+                            },
                         }}
-                        aria-label="Delete photo"
                     >
                         <FontAwesomeIcon icon={faTrash} />
                     </IconButton>
@@ -192,6 +238,10 @@ function SortablePhoto({
     );
 }
 
+// =====================================
+// MAIN COMPONENT
+// =====================================
+
 export default function EventPhotosManager({
     eventId,
     csrfToken,
@@ -199,14 +249,22 @@ export default function EventPhotosManager({
     onBack,
 }) {
     const fileInputRef = useRef(null);
+    const requestIdRef = useRef(0);
+
+    // =====================================
+    // STATES
+    // =====================================
 
     const [photos, setPhotos] = useState([]);
+
     const [selectedFiles, setSelectedFiles] = useState([]);
     const [previews, setPreviews] = useState([]);
 
     const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [reordering, setReordering] = useState(false);
 
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
@@ -217,7 +275,16 @@ export default function EventPhotosManager({
 
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deletingPhoto, setDeletingPhoto] = useState(null);
-    const [deleting, setDeleting] = useState(false);
+
+    // =====================================
+    // BUSY STATE
+    // =====================================
+
+    const busy = uploading || saving || deleting || reordering;
+
+    // =====================================
+    // DND SENSORS
+    // =====================================
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
@@ -227,29 +294,45 @@ export default function EventPhotosManager({
         })
     );
 
+    // =====================================
+    // LOAD PHOTOS
+    // =====================================
+
     const loadPhotos = useCallback(async () => {
-        if (!eventId) return;
+        if (!eventId) {
+            setPhotos([]);
+            setLoading(false);
+            return;
+        }
+
+        const currentRequestId = ++requestIdRef.current;
 
         setLoading(true);
         setError("");
 
         try {
+            // First page
             const firstResult = await getEventPhotos({
                 event_id: eventId,
                 page: 1,
-                per_page: 100,
+                limit: PAGE_SIZE,
             });
 
             const pagination = firstResult.data?.pagination;
-            const totalPages = pagination?.total_pages || 1;
+
+            const totalPages = Math.max(
+                1,
+                Number(pagination?.total_pages || 1)
+            );
 
             let allPhotos = firstResult.data?.photos || [];
 
+            // Remaining pages
             for (let page = 2; page <= totalPages; page++) {
                 const result = await getEventPhotos({
                     event_id: eventId,
                     page,
-                    per_page: 100,
+                    limit: PAGE_SIZE,
                 });
 
                 allPhotos = [
@@ -258,18 +341,35 @@ export default function EventPhotosManager({
                 ];
             }
 
+            if (currentRequestId !== requestIdRef.current) return;
+
             setPhotos(allPhotos);
 
         } catch (err) {
+
+            if (currentRequestId !== requestIdRef.current) return;
+
             setError(err.message || "Unable to load photos.");
+
         } finally {
-            setLoading(false);
+
+            if (currentRequestId === requestIdRef.current) {
+                setLoading(false);
+            }
         }
     }, [eventId]);
 
     useEffect(() => {
         loadPhotos();
+
+        return () => {
+            requestIdRef.current++;
+        };
     }, [loadPhotos]);
+
+    // =====================================
+    // PREVIEW URL MANAGEMENT
+    // =====================================
 
     useEffect(() => {
         const urls = selectedFiles.map((file) =>
@@ -283,16 +383,22 @@ export default function EventPhotosManager({
         };
     }, [selectedFiles]);
 
+    // =====================================
+    // FILE SELECTION
+    // =====================================
 
     const handleFileSelection = (event) => {
         const files = Array.from(event.target.files || []);
 
         if (!files.length) return;
 
-        const remainingSlots = 30 - selectedFiles.length;
+        const remainingSlots = MAX_FILES - selectedFiles.length;
 
         if (remainingSlots <= 0) {
-            setError("You can upload a maximum of 30 photos at a time.");
+            setError(
+                `You can upload a maximum of ${MAX_FILES} photos at a time.`
+            );
+
             event.target.value = "";
             return;
         }
@@ -301,13 +407,8 @@ export default function EventPhotosManager({
         let rejectedCount = 0;
 
         files.forEach((file) => {
-            const validType = [
-                "image/jpeg",
-                "image/png",
-                "image/webp",
-            ].includes(file.type);
-
-            const validSize = file.size <= 5 * 1024 * 1024;
+            const validType = ALLOWED_FILE_TYPES.includes(file.type);
+            const validSize = file.size > 0 && file.size <= MAX_FILE_SIZE;
 
             if (validType && validSize) {
                 validFiles.push(file);
@@ -323,7 +424,9 @@ export default function EventPhotosManager({
                 "Some files were rejected. Only JPEG, PNG and WebP images up to 5 MB are allowed."
             );
         } else if (validFiles.length > remainingSlots) {
-            setError("Only the first 30 photos can be uploaded in one batch.");
+            setError(
+                `Only ${remainingSlots} additional photo(s) can be selected.`
+            );
         } else {
             setError("");
         }
@@ -336,6 +439,9 @@ export default function EventPhotosManager({
         event.target.value = "";
     };
 
+    // =====================================
+    // REMOVE SELECTED FILE
+    // =====================================
 
     const removeSelectedFile = (index) => {
         setSelectedFiles((previous) =>
@@ -343,8 +449,12 @@ export default function EventPhotosManager({
         );
     };
 
+    // =====================================
+    // UPLOAD PHOTOS
+    // =====================================
+
     const handleUpload = async () => {
-        if (!selectedFiles.length) return;
+        if (!selectedFiles.length || busy) return;
 
         setUploading(true);
         setError("");
@@ -358,19 +468,30 @@ export default function EventPhotosManager({
             });
 
             setSelectedFiles([]);
+
             setSuccess(
                 result.message || "Photos uploaded successfully."
             );
 
             await loadPhotos();
+
         } catch (err) {
+
             setError(err.message || "Photo upload failed.");
+
         } finally {
+
             setUploading(false);
         }
     };
 
+    // =====================================
+    // OPEN EDIT DIALOG
+    // =====================================
+
     const openEditDialog = (photo) => {
+        if (busy) return;
+
         setEditingPhoto(photo);
 
         setEditForm({
@@ -381,48 +502,69 @@ export default function EventPhotosManager({
         setEditOpen(true);
     };
 
+    // =====================================
+    // UPDATE PHOTO
+    // =====================================
+
     const handleUpdatePhoto = async () => {
-        if (!editingPhoto) return;
+        if (!editingPhoto || busy) return;
 
         setSaving(true);
         setError("");
+        setSuccess("");
 
         try {
             await updateEventPhoto(
                 {
                     id: editingPhoto.id,
-                    caption: editForm.caption,
-                    alt_text: editForm.alt_text,
+                    caption: editForm.caption.trim(),
+                    alt_text: editForm.alt_text.trim(),
                 },
                 csrfToken
             );
 
             setEditOpen(false);
             setEditingPhoto(null);
+            setEditForm(EMPTY_FORM);
 
             setSuccess("Photo details updated.");
 
             await loadPhotos();
+
         } catch (err) {
+
             setError(err.message || "Unable to update photo.");
+
         } finally {
+
             setSaving(false);
         }
     };
 
+    // =====================================
+    // OPEN DELETE DIALOG
+    // =====================================
+
     const openDeleteDialog = (photo) => {
+        if (busy) return;
+
         setDeletingPhoto(photo);
         setDeleteOpen(true);
     };
 
+    // =====================================
+    // DELETE PHOTO
+    // =====================================
+
     const handleDeletePhoto = async () => {
-        if (!deletingPhoto) return;
+        if (!deletingPhoto || busy) return;
 
         setDeleting(true);
         setError("");
+        setSuccess("");
 
         try {
-            await deleteEventPhoto(
+            const result = await deleteEventPhoto(
                 deletingPhoto.id,
                 csrfToken
             );
@@ -430,18 +572,34 @@ export default function EventPhotosManager({
             setDeleteOpen(false);
             setDeletingPhoto(null);
 
-            setSuccess("Photo deleted successfully.");
+            if (result.data?.file_delete_warning) {
+                setSuccess(
+                    "Photo record deleted. The image file may need manual cleanup."
+                );
+            } else {
+                setSuccess("Photo deleted successfully.");
+            }
 
             await loadPhotos();
+
         } catch (err) {
+
             setError(err.message || "Unable to delete photo.");
+
         } finally {
+
             setDeleting(false);
         }
     };
 
+    // =====================================
+    // REORDER PHOTOS
+    // =====================================
+
     const handleDragEnd = async ({ active, over }) => {
-        if (!over || active.id === over.id) return;
+        if (!over || active.id === over.id || busy || loading) {
+            return;
+        }
 
         const oldIndex = photos.findIndex(
             (photo) => String(photo.id) === String(active.id)
@@ -453,7 +611,7 @@ export default function EventPhotosManager({
 
         if (oldIndex < 0 || newIndex < 0) return;
 
-        const previousPhotos = photos;
+        const previousPhotos = [...photos];
 
         const reordered = arrayMove(
             photos,
@@ -462,6 +620,7 @@ export default function EventPhotosManager({
         );
 
         setPhotos(reordered);
+        setReordering(true);
         setError("");
         setSuccess("");
 
@@ -473,21 +632,39 @@ export default function EventPhotosManager({
             );
 
             setSuccess("Photo order updated.");
+
         } catch (err) {
+
             setPhotos(previousPhotos);
-            setError(err.message || "Unable to reorder photos.");
+
+            setError(
+                err.message || "Unable to reorder photos."
+            );
+
+        } finally {
+
+            setReordering(false);
         }
     };
 
+    // =====================================
+    // RENDER
+    // =====================================
+
     return (
         <Box>
+
+            {/* =====================================
+                HEADER
+            ===================================== */}
+
             <Stack
                 direction={{ xs: "column", sm: "row" }}
                 spacing={2}
                 sx={{
                     mb: 3,
                     alignItems: { sm: "center" },
-                    justifyContent: "space-between"
+                    justifyContent: "space-between",
                 }}
             >
                 <Stack
@@ -498,6 +675,7 @@ export default function EventPhotosManager({
                     <IconButton
                         onClick={onBack}
                         aria-label="Go back"
+                        disabled={busy}
                     >
                         <FontAwesomeIcon icon={faArrowLeft} />
                     </IconButton>
@@ -522,10 +700,15 @@ export default function EventPhotosManager({
                         <FontAwesomeIcon icon={faCloudArrowUp} />
                     }
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={busy || loading}
                 >
                     Select photos
                 </Button>
             </Stack>
+
+            {/* =====================================
+                ALERTS
+            ===================================== */}
 
             {error && (
                 <Alert
@@ -547,6 +730,10 @@ export default function EventPhotosManager({
                 </Alert>
             )}
 
+            {/* =====================================
+                FILE INPUT
+            ===================================== */}
+
             <input
                 ref={fileInputRef}
                 type="file"
@@ -556,18 +743,26 @@ export default function EventPhotosManager({
                 onChange={handleFileSelection}
             />
 
+            {/* =====================================
+                SELECTED PHOTOS
+            ===================================== */}
+
             {selectedFiles.length > 0 && (
                 <Card
                     variant="outlined"
-                    sx={{ mb: 3, borderRadius: 2 }}
+                    sx={{
+                        mb: 3,
+                        borderRadius: 2,
+                    }}
                 >
                     <CardContent>
+
                         <Stack
                             direction="row"
                             sx={{
                                 alignItems: "center",
                                 justifyContent: "space-between",
-                                mb: 2
+                                mb: 2,
                             }}
                         >
                             <Box>
@@ -586,7 +781,7 @@ export default function EventPhotosManager({
                             <Button
                                 variant="contained"
                                 onClick={handleUpload}
-                                disabled={uploading}
+                                disabled={busy || loading}
                                 startIcon={
                                     uploading ? (
                                         <CircularProgress
@@ -606,7 +801,12 @@ export default function EventPhotosManager({
                             {previews.map((preview, index) => (
                                 <Grid
                                     key={`${selectedFiles[index]?.name}-${index}`}
-                                    size={{ xs: 6, sm: 4, md: 3, lg: 2 }}
+                                    size={{
+                                        xs: 6,
+                                        sm: 4,
+                                        md: 3,
+                                        lg: 2,
+                                    }}
                                 >
                                     <Box
                                         sx={{
@@ -620,7 +820,10 @@ export default function EventPhotosManager({
                                         <Box
                                             component="img"
                                             src={preview}
-                                            alt={selectedFiles[index]?.name || "Selected image"}
+                                            alt={
+                                                selectedFiles[index]?.name ||
+                                                "Selected image"
+                                            }
                                             sx={{
                                                 width: "100%",
                                                 height: "100%",
@@ -630,8 +833,11 @@ export default function EventPhotosManager({
 
                                         <IconButton
                                             size="small"
-                                            onClick={() => removeSelectedFile(index)}
+                                            onClick={() =>
+                                                removeSelectedFile(index)
+                                            }
                                             disabled={uploading}
+                                            aria-label="Remove selected photo"
                                             sx={{
                                                 position: "absolute",
                                                 top: 5,
@@ -658,14 +864,22 @@ export default function EventPhotosManager({
                 </Card>
             )}
 
-            <Card variant="outlined" sx={{ borderRadius: 2 }}>
+            {/* =====================================
+                UPLOADED PHOTOS
+            ===================================== */}
+
+            <Card
+                variant="outlined"
+                sx={{ borderRadius: 2 }}
+            >
                 <CardContent>
+
                     <Stack
                         direction="row"
                         sx={{
                             alignItems: "center",
                             justifyContent: "space-between",
-                            mb: 2
+                            mb: 2,
                         }}
                     >
                         <Stack
@@ -723,7 +937,9 @@ export default function EventPhotosManager({
 
                             <Button
                                 variant="outlined"
-                                onClick={() => fileInputRef.current?.click()}
+                                onClick={() =>
+                                    fileInputRef.current?.click()
+                                }
                             >
                                 Select photos
                             </Button>
@@ -737,6 +953,7 @@ export default function EventPhotosManager({
                                 mb={2}
                             >
                                 Drag the grip icon to change the display order.
+                                {reordering && " Saving new order..."}
                             </Typography>
 
                             <DndContext
@@ -765,6 +982,7 @@ export default function EventPhotosManager({
                                                     photo={photo}
                                                     onEdit={openEditDialog}
                                                     onDelete={openDeleteDialog}
+                                                    disabled={busy || loading}
                                                 />
                                             </Grid>
                                         ))}
@@ -776,17 +994,23 @@ export default function EventPhotosManager({
                 </CardContent>
             </Card>
 
-            {/* Edit photo dialog */}
+            {/* =====================================
+                EDIT PHOTO DIALOG
+            ===================================== */}
+
             <Dialog
                 open={editOpen}
                 onClose={() => !saving && setEditOpen(false)}
                 fullWidth
                 maxWidth="sm"
             >
-                <DialogTitle>Edit photo details</DialogTitle>
+                <DialogTitle>
+                    Edit photo details
+                </DialogTitle>
 
                 <DialogContent>
                     <Stack spacing={2} mt={1}>
+
                         <TextField
                             label="Caption"
                             fullWidth
@@ -797,7 +1021,11 @@ export default function EventPhotosManager({
                                     caption: event.target.value,
                                 }))
                             }
-                            inputProps={{ maxLength: 255 }}
+                            slotProps={{
+                                htmlInput: {
+                                    maxLength: MAX_TEXT_LENGTH,
+                                },
+                            }}
                         />
 
                         <TextField
@@ -810,9 +1038,14 @@ export default function EventPhotosManager({
                                     alt_text: event.target.value,
                                 }))
                             }
-                            inputProps={{ maxLength: 255 }}
+                            slotProps={{
+                                htmlInput: {
+                                    maxLength: MAX_TEXT_LENGTH,
+                                },
+                            }}
                             helperText="Describe the image for accessibility."
                         />
+
                     </Stack>
                 </DialogContent>
 
@@ -837,18 +1070,24 @@ export default function EventPhotosManager({
                 </DialogActions>
             </Dialog>
 
-            {/* Delete confirmation */}
+            {/* =====================================
+                DELETE CONFIRMATION
+            ===================================== */}
+
             <Dialog
                 open={deleteOpen}
                 onClose={() => !deleting && setDeleteOpen(false)}
                 maxWidth="xs"
                 fullWidth
             >
-                <DialogTitle>Delete photo?</DialogTitle>
+                <DialogTitle>
+                    Delete photo?
+                </DialogTitle>
 
                 <DialogContent>
                     <Typography variant="body2">
-                        This photo will be permanently deleted. This action cannot be undone.
+                        This photo will be permanently deleted.
+                        This action cannot be undone.
                     </Typography>
                 </DialogContent>
 
@@ -870,6 +1109,7 @@ export default function EventPhotosManager({
                     </Button>
                 </DialogActions>
             </Dialog>
+
         </Box>
     );
 }

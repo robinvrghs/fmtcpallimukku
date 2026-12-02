@@ -31,15 +31,28 @@ import {
     faEye,
 } from "@fortawesome/free-solid-svg-icons";
 
+// =====================================
+// IMAGE URL
+// =====================================
+
+const UPLOAD_BASE_URL = "https://fmtcpallimukku.ac.in/";
+
 const getImageUrl = (path) => {
     if (!path) return "";
 
-    if (path.startsWith("http://") || path.startsWith("https://")) {
+    if (
+        path.startsWith("http://") ||
+        path.startsWith("https://")
+    ) {
         return path;
     }
 
-    return `/${path.replace(/^\/+/, "")}`;
+    return `${UPLOAD_BASE_URL}${path.replace(/^\/+/, "")}`;
 };
+
+// =====================================
+// HELPERS
+// =====================================
 
 const isEnabled = (value) =>
     value === true || Number(value) === 1;
@@ -47,9 +60,13 @@ const isEnabled = (value) =>
 const formatDate = (date) => {
     if (!date) return "—";
 
-    const parsed = new Date(`${String(date).slice(0, 10)}T00:00:00`);
+    const parsed = new Date(
+        `${String(date).slice(0, 10)}T00:00:00`
+    );
 
-    if (Number.isNaN(parsed.getTime())) return "—";
+    if (Number.isNaN(parsed.getTime())) {
+        return "—";
+    }
 
     return parsed.toLocaleDateString("en-IN", {
         day: "2-digit",
@@ -57,6 +74,10 @@ const formatDate = (date) => {
         year: "numeric",
     });
 };
+
+// =====================================
+// EVENT TABLE
+// =====================================
 
 export default function EventTable({
     events = [],
@@ -74,9 +95,15 @@ export default function EventTable({
     onView,
 }) {
     return (
-        <Paper variant="outlined" sx={{ borderRadius: 2 }}>
+        <Paper
+            variant="outlined"
+            sx={{ borderRadius: 2 }}
+        >
             <TableContainer>
                 <Table sx={{ minWidth: 1050 }}>
+
+                    {/* TABLE HEADER */}
+
                     <TableHead>
                         <TableRow>
                             <TableCell>Event</TableCell>
@@ -84,16 +111,30 @@ export default function EventTable({
                             <TableCell>Category</TableCell>
                             <TableCell>Organizer</TableCell>
                             <TableCell>Date</TableCell>
-                            <TableCell align="center">Featured</TableCell>
-                            <TableCell align="center">Published</TableCell>
-                            <TableCell align="right">Actions</TableCell>
+                            <TableCell align="center">
+                                Featured
+                            </TableCell>
+                            <TableCell align="center">
+                                Published
+                            </TableCell>
+                            <TableCell align="right">
+                                Actions
+                            </TableCell>
                         </TableRow>
                     </TableHead>
 
+                    {/* TABLE BODY */}
+
                     <TableBody>
+
+                        {/* EMPTY STATE */}
+
                         {!loading && events.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={8} align="center">
+                                <TableCell
+                                    colSpan={8}
+                                    align="center"
+                                >
                                     <Box sx={{ py: 5 }}>
                                         <Typography
                                             variant="body1"
@@ -114,9 +155,14 @@ export default function EventTable({
                             </TableRow>
                         )}
 
+                        {/* LOADING STATE */}
+
                         {loading && (
                             <TableRow>
-                                <TableCell colSpan={8} align="center">
+                                <TableCell
+                                    colSpan={8}
+                                    align="center"
+                                >
                                     <Typography
                                         color="text.secondary"
                                         sx={{ py: 4 }}
@@ -127,29 +173,42 @@ export default function EventTable({
                             </TableRow>
                         )}
 
+                        {/* EVENT ROWS */}
+
                         {!loading && events.map((event) => {
-                            const published = isEnabled(event.is_published);
-                            const featured = isEnabled(event.is_featured);
-                            const imageUrl = getImageUrl(event.cover_image);
+                            const published = isEnabled(
+                                event.is_published
+                            );
+
+                            const featured = isEnabled(
+                                event.is_featured
+                            );
+
+                            const imageUrl = getImageUrl(
+                                event.cover_image
+                            );
 
                             return (
                                 <TableRow
                                     key={event.id}
                                     hover
                                 >
+
+                                    {/* EVENT DETAILS */}
+
                                     <TableCell>
                                         <Stack
                                             direction="row"
                                             spacing={1.5}
                                             sx={{
                                                 minWidth: 240,
-                                                alignItems: "center"
+                                                alignItems: "center",
                                             }}
                                         >
                                             <Avatar
                                                 variant="rounded"
                                                 src={imageUrl || undefined}
-                                                alt={event.title}
+                                                alt={event.title || "Event"}
                                                 sx={{
                                                     width: 64,
                                                     height: 48,
@@ -186,11 +245,15 @@ export default function EventTable({
                                         </Stack>
                                     </TableCell>
 
+                                    {/* ACADEMIC YEAR */}
+
                                     <TableCell>
                                         <Typography variant="body2">
                                             {event.academic_year_name || "—"}
                                         </Typography>
                                     </TableCell>
+
+                                    {/* CATEGORY */}
 
                                     <TableCell>
                                         <Typography variant="body2">
@@ -198,11 +261,15 @@ export default function EventTable({
                                         </Typography>
                                     </TableCell>
 
+                                    {/* ORGANIZER */}
+
                                     <TableCell>
                                         <Typography variant="body2">
                                             {event.organizer_name || "—"}
                                         </Typography>
                                     </TableCell>
+
+                                    {/* DATE */}
 
                                     <TableCell>
                                         <Typography
@@ -213,6 +280,8 @@ export default function EventTable({
                                         </Typography>
                                     </TableCell>
 
+                                    {/* FEATURED */}
+
                                     <TableCell align="center">
                                         <Tooltip
                                             title={
@@ -221,39 +290,53 @@ export default function EventTable({
                                                     : "Mark as featured"
                                             }
                                         >
-                                            <IconButton
-                                                size="small"
-                                                color={
-                                                    featured
-                                                        ? "warning"
-                                                        : "default"
-                                                }
-                                                onClick={() =>
-                                                    onFeaturedChange?.(
-                                                        event,
-                                                        !featured
-                                                    )
-                                                }
-                                            >
-                                                <FontAwesomeIcon
-                                                    icon={faStar}
-                                                />
-                                            </IconButton>
+                                            <span>
+                                                <IconButton
+                                                    size="small"
+                                                    color={
+                                                        featured
+                                                            ? "warning"
+                                                            : "default"
+                                                    }
+                                                    disabled={loading}
+                                                    aria-label={
+                                                        featured
+                                                            ? `Remove ${event.title} from featured`
+                                                            : `Feature ${event.title}`
+                                                    }
+                                                    onClick={() =>
+                                                        onFeaturedChange?.(
+                                                            event,
+                                                            !featured
+                                                        )
+                                                    }
+                                                >
+                                                    <FontAwesomeIcon
+                                                        icon={faStar}
+                                                    />
+                                                </IconButton>
+                                            </span>
                                         </Tooltip>
                                     </TableCell>
+
+                                    {/* PUBLISHED STATUS */}
 
                                     <TableCell align="center">
                                         <Stack
                                             direction="row"
                                             sx={{
                                                 justifyContent: "center",
-                                                alignItems: "center"
+                                                alignItems: "center",
                                             }}
                                             spacing={0.5}
                                         >
                                             <Switch
                                                 size="small"
                                                 checked={published}
+                                                disabled={loading}
+                                                inputProps={{
+                                                    "aria-label": `Publish ${event.title}`,
+                                                }}
                                                 onChange={(e) =>
                                                     onStatusChange?.(
                                                         event,
@@ -279,16 +362,23 @@ export default function EventTable({
                                         </Stack>
                                     </TableCell>
 
+                                    {/* ACTIONS */}
+
                                     <TableCell align="right">
                                         <Stack
                                             direction="row"
                                             justifyContent="flex-end"
                                             spacing={0.25}
                                         >
+
+                                            {/* MANAGE PHOTOS */}
+
                                             <Tooltip title="Manage photos">
                                                 <IconButton
                                                     size="small"
                                                     color="primary"
+                                                    disabled={loading}
+                                                    aria-label={`Manage photos for ${event.title}`}
                                                     onClick={() =>
                                                         onManagePhotos?.(event)
                                                     }
@@ -300,9 +390,13 @@ export default function EventTable({
                                                 </IconButton>
                                             </Tooltip>
 
+                                            {/* VIEW EVENT */}
+
                                             <Tooltip title="View event">
                                                 <IconButton
                                                     size="small"
+                                                    disabled={loading}
+                                                    aria-label={`View ${event.title}`}
                                                     onClick={() =>
                                                         onView?.(event)
                                                     }
@@ -314,9 +408,13 @@ export default function EventTable({
                                                 </IconButton>
                                             </Tooltip>
 
+                                            {/* EDIT EVENT */}
+
                                             <Tooltip title="Edit event">
                                                 <IconButton
                                                     size="small"
+                                                    disabled={loading}
+                                                    aria-label={`Edit ${event.title}`}
                                                     onClick={() =>
                                                         onEdit?.(event)
                                                     }
@@ -328,10 +426,14 @@ export default function EventTable({
                                                 </IconButton>
                                             </Tooltip>
 
+                                            {/* DELETE EVENT */}
+
                                             <Tooltip title="Delete event">
                                                 <IconButton
                                                     size="small"
                                                     color="error"
+                                                    disabled={loading}
+                                                    aria-label={`Delete ${event.title}`}
                                                     onClick={() =>
                                                         onDelete?.(event)
                                                     }
@@ -342,14 +444,19 @@ export default function EventTable({
                                                     />
                                                 </IconButton>
                                             </Tooltip>
+
                                         </Stack>
                                     </TableCell>
+
                                 </TableRow>
                             );
                         })}
+
                     </TableBody>
                 </Table>
             </TableContainer>
+
+            {/* PAGINATION */}
 
             <TablePagination
                 component="div"
@@ -366,6 +473,7 @@ export default function EventTable({
                 }
                 rowsPerPageOptions={[5, 10, 25, 50]}
             />
+
         </Paper>
     );
 }
