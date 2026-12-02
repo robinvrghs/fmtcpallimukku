@@ -65,7 +65,7 @@ export const AuthProvider = ({ children }) => {
         }
     }, []);
 
-    const logout = async () => {
+    const logout = useCallback(async () => {
         try {
             const response = await fetch(`${API_URL}/auth/logout.php`, {
                 method: 'POST',
@@ -83,18 +83,16 @@ export const AuthProvider = ({ children }) => {
                 throw new Error(result.message || 'Logout failed');
             }
 
-            // Clear frontend authentication only after server confirms logout
             setAuthenticated(false);
             setAdmin(null);
             setCsrfToken(null);
 
             return true;
-
         } catch (error) {
             console.error('Logout error:', error);
             throw error;
         }
-    };
+    }, [csrfToken]);
 
     useEffect(() => {
         checkAuth();

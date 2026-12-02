@@ -16,7 +16,7 @@ export default function AdminLayout({ children }) {
                     sx={{
                         minHeight: '100vh',
                         width: '100%',
-                        bgcolor: '#f3f3f3'
+                        bgcolor: '#f3f3f3',
                     }}
                 >
                     <Toolbar />

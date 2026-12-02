@@ -1,224 +1,243 @@
-"use client"
 
-import * as React from 'react';
+"use client";
 
 import {
-    Box, Container, Grid, Toolbar, Typography, ButtonBase
+    useMemo,
+    useState,
+    useCallback,
+    useEffect,
+} from "react";
+
+import {
+    Alert,
+    Box,
+    CircularProgress,
+    Stack,
+    Typography,
 } from "@mui/material";
-import { styled } from '@mui/material/styles';
 
-import GalleryModal from "./gallerymodal";
+import GalleryHero from "./components/GalleryHero";
+import GalleryFilters from "./components/GalleryFilters";
+import GalleryGrid from "./components/GalleryGrid";
+import GalleryEventDialog from "./components/GalleryEventDialog";
+import GalleryLightbox from "./components/GalleryLightbox";
 
+import {
+    getPublicEvents,
+    getPublicEventPhotos,
+} from "./galleryApi";
 
-const ImageButton = styled(ButtonBase)(({ theme }) => ({
-    position: 'relative',
-    height: 200,
-    [theme.breakpoints.down('sm')]: {
-        width: '100% !important',
-        height: 100,
-    },
-    '&:hover, &.Mui-focusVisible': {
-        zIndex: 1,
-        '& .MuiImageBackdrop-root': {
-            opacity: 0.15,
-        },
-        '& .MuiImageMarked-root': {
-            opacity: 0,
-        },
-        '& .MuiTypography-root': {
-            border: '4px solid currentColor',
-        },
-    },
-}));
+export default function GalleryPage() {
+    const [galleryData, setGalleryData] = useState([]);
 
-const ImageSrc = styled('span')({
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    backgroundSize: 'cover',
-    backgroundPosition: 'center 40%',
-});
+    const [selectedCategory, setSelectedCategory] = useState("All");
+    const [selectedYear, setSelectedYear] = useState("All");
 
-const Image = styled('span')(({ theme }) => ({
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: theme.palette.common.white,
-}));
+    const [selectedEvent, setSelectedEvent] = useState(null);
+    const [selectedPhoto, setSelectedPhoto] = useState(null);
 
-const ImageBackdrop = styled('span')(({ theme }) => ({
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: theme.palette.common.black,
-    opacity: 0.4,
-    transition: theme.transitions.create('opacity'),
-}));
+    const [loading, setLoading] = useState(true);
+    const [loadingEventId, setLoadingEventId] = useState(null);
+    const [error, setError] = useState("");
 
-const ImageMarked = styled('span')(({ theme }) => ({
-    height: 3,
-    width: 18,
-    backgroundColor: theme.palette.common.white,
-    position: 'absolute',
-    bottom: -2,
-    left: 'calc(50% - 9px)',
-    transition: theme.transitions.create('opacity'),
-}));
+    // Load public events
+    const loadEvents = useCallback(async () => {
+        setLoading(true);
+        setError("");
 
-export default function Home() {
+        try {
+            const events = await getPublicEvents();
+            setGalleryData(events);
+        } catch (err) {
+            console.error("Gallery events error:", err);
+            setError(err.message || "Unable to load gallery events.");
+            setGalleryData([]);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
-    const [galleryData, setGalleryData] = React.useState([]);
+    useEffect(() => {
+        loadEvents();
+    }, [loadEvents]);
 
+    // Build category filters from live events
+    const categories = useMemo(
+        () =>
+            [...new Set(
+                galleryData
+                    .map((event) => event.category)
+                    .filter(Boolean)
+            )].sort(),
+        [galleryData]
+    );
 
-    const fetchCookie = async () => {
-        await fetch('https://fmtcpallimukku.ac.in/api/gallery_get_data_sorted.php')
-            .then((res) => res.json())
-            .then((data) => {
-                const groupedData = Object.groupBy(data, cat => cat.year);
-                setGalleryData(groupedData)
-            })
-    }
+    // Build academic-year filters from live events
+    const years = useMemo(
+        () =>
+            [...new Set(
+                galleryData
+                    .map((event) => event.academicYear)
+                    .filter(Boolean)
+            )].sort().reverse(),
+        [galleryData]
+    );
 
-    React.useEffect(() => {
-        fetchCookie();
-    }, [])
+    // Filter events
+    const filteredEvents = useMemo(() => {
+        return galleryData.filter((event) => {
+            const matchesCategory =
+                selectedCategory === "All" ||
+                event.category === selectedCategory;
 
-    const [selectedGallery, setSelectedGallery] = React.useState([]);
+            const matchesYear =
+                selectedYear === "All" ||
+                event.academicYear === selectedYear;
 
-    const openImageGallery = (values) => {
-        console.log(values.files)
-        const imageArray = [];
-        JSON.parse(values.files).forEach((item, index) => {
-            imageArray.push({
-                original: '/images/gallery/' + values.year + '/' + values.department_path + '/' + values.event_path + '/' + item,
-                thumbnail: '/images/gallery/' + values.year + '/' + values.department_path + '/' + values.event_path + '/' + item,
-            })
+            return matchesCategory && matchesYear;
         });
-        setSelectedGallery(imageArray)
-        setOpenGallery(true)
-    }
+    }, [galleryData, selectedCategory, selectedYear]);
 
+    const eventPhotos = selectedEvent?.photos || [];
 
-    const [openGallery, setOpenGallery] = React.useState(false)
+    const currentIndex = eventPhotos.findIndex(
+        (photo) => photo.id === selectedPhoto?.id
+    );
 
-    const handleGalleryClose = () => {
-        setOpenGallery(false);
+    // Open event and load its photos
+    const handleEventClick = async (event) => {
+        setSelectedPhoto(null);
+        setLoadingEventId(event.id);
+        setError("");
+
+        try {
+            const photos = await getPublicEventPhotos(event.id);
+
+            setSelectedEvent({
+                ...event,
+                photos,
+            });
+        } catch (err) {
+            console.error("Gallery photos error:", err);
+            setError(
+                err.message || "Unable to load photos for this event."
+            );
+        } finally {
+            setLoadingEventId(null);
+        }
     };
 
+    const handlePrevious = useCallback(() => {
+        if (eventPhotos.length < 2 || currentIndex < 0) return;
 
+        const previousIndex =
+            (currentIndex - 1 + eventPhotos.length) %
+            eventPhotos.length;
 
+        setSelectedPhoto(eventPhotos[previousIndex]);
+    }, [eventPhotos, currentIndex]);
+
+    const handleNext = useCallback(() => {
+        if (eventPhotos.length < 2 || currentIndex < 0) return;
+
+        const nextIndex = (currentIndex + 1) % eventPhotos.length;
+
+        setSelectedPhoto(eventPhotos[nextIndex]);
+    }, [eventPhotos, currentIndex]);
+
+    const handlePhotoClick = (photo) => {
+        setSelectedPhoto(photo);
+    };
+
+    const handleLightboxClose = () => {
+        setSelectedPhoto(null);
+    };
+
+    const handleEventClose = () => {
+        setSelectedEvent(null);
+        setSelectedPhoto(null);
+    };
 
     return (
+        <Box sx={{ bgcolor: "background.default", minHeight: "100vh" }}>
+            <GalleryHero />
 
-        <Box sx={{ background: '#fff' }}>
-
-
-
-            <Box
-                sx={{
-                    background: "radial-gradient(transparent, black), url(/images/hero/slide1.webp)",
-                    backgroundRepeat: "no-repeat",
-                    backgroundSize: "cover", backgroundPosition: 'center, bottom',
-                    height: "350px",
-                }}
-            >
-
-
-
-                <Box sx={{
-                    height: '100%', display: 'flex',
-                    justifyContent: 'center', alignItems: 'center'
-                }}>
-                    <Typography
-                        variant="h3"
-                        sx={{ color: '#ffffff' }}
-                        data-aos="fade-up"
+            {error && (
+                <Box sx={{ maxWidth: 1400, mx: "auto", px: 2, pt: 2 }}>
+                    <Alert
+                        severity="error"
+                        onClose={() => setError("")}
                     >
-                        Gallery
-                    </Typography>
-
+                        {error}
+                    </Alert>
                 </Box>
+            )}
 
-
-
-            </Box>
-
-
-            <Box sx={{ background: '#FFFFFF' }}>
-
-                <Container sx={{ py: 10 }}>
-
-
-                    {galleryData && Object.keys(galleryData).map((galleryItem) => (
-                        <Grid container spacing={5} sx={{ mb: 5 }} key={galleryItem}>
-                            <Grid size={12}>
-                                <Typography variant="h4" sx={{ textAlign: 'center' }}>
-                                    {galleryItem === '2020' ? 'Legacy Collection' : galleryItem}
-                                </Typography>
-                            </Grid>
-                            {galleryItem.length > 0 && Object.entries(galleryData[galleryItem]).map(([key, value]) => (
-
-                                <Grid size={{ xs: 12, md: 4 }} sx={{ display: 'flex', alignItems: 'center' }} key={key}>
-                                    <ImageButton
-                                        focusRipple
-                                        style={{
-                                            width: '100%'
-                                        }}
-                                        onClick={() => openImageGallery(value)}
-                                    >
-                                        <ImageSrc style={{ backgroundImage: `url(/images/gallery/${value.year}/${value.department_path}/${value.event_path}/${value.files && JSON.parse(value.files).at(0)})` }} />
-                                        <ImageBackdrop className="MuiImageBackdrop-root" />
-                                        <Image>
-                                            <Typography
-                                                component="span"
-                                                variant="h6"
-                                                color="inherit"
-                                                sx={(theme) => ({
-                                                    position: 'relative',
-                                                    p: 4,
-                                                    pt: 2,
-                                                    pb: `calc(${theme.spacing(1)} + 6px)`,
-                                                })}
-                                            >
-                                                {value.event}
-                                                <ImageMarked className="MuiImageMarked-root" />
-                                            </Typography>
-                                        </Image>
-                                    </ImageButton>
-                                </Grid>
-                            ))}
-                        </Grid>
-                    ))}
-
-
-                </Container>
-            </Box>
-
-            {openGallery &&
-                <GalleryModal
-                    images={selectedGallery}
-                    open={openGallery}
-                    handleClose={handleGalleryClose}
+            {!loading && (
+                <GalleryFilters
+                    categories={categories}
+                    years={years}
+                    selectedCategory={selectedCategory}
+                    selectedYear={selectedYear}
+                    onCategoryChange={setSelectedCategory}
+                    onYearChange={setSelectedYear}
+                    totalCount={filteredEvents.length}
                 />
-            }
+            )}
 
+            {loading ? (
+                <Stack
+                    spacing={2}
+                    sx={{
+                        py: 12,
+                        alignItems: "center",
+                        justifyContent: "center"
+                    }}
+                >
+                    <CircularProgress />
 
+                    <Typography color="text.secondary">
+                        Loading gallery events...
+                    </Typography>
+                </Stack>
+            ) : (
+                <GalleryGrid
+                    events={filteredEvents}
+                    onEventClick={handleEventClick}
+                />
+            )}
 
+            {loadingEventId !== null && (
+                <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{
+                        py: 2,
+                        alignItems: "center",
+                        justifyContent: "center"
+                    }}
+                >
+                    <CircularProgress size={20} />
 
+                    <Typography variant="body2" color="text.secondary">
+                        Loading event photos...
+                    </Typography>
+                </Stack>
+            )}
 
+            <GalleryEventDialog
+                event={selectedEvent}
+                onClose={handleEventClose}
+                onPhotoClick={handlePhotoClick}
+            />
 
-
-        </Box >
-
-
+            <GalleryLightbox
+                photos={eventPhotos}
+                selectedPhoto={selectedPhoto}
+                onClose={handleLightboxClose}
+                onPrevious={handlePrevious}
+                onNext={handleNext}
+            />
+        </Box>
     );
 }

@@ -1,4 +1,7 @@
-"use client"
+
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -9,49 +12,77 @@ import {
     Grid,
     Stack,
     Typography,
+    Skeleton,
 } from "@mui/material";
 
 import { ArrowForward } from "@mui/icons-material";
+import { getPublicEvents } from "@/app/(public)/gallery/galleryApi";
 
-const galleryItems = [
+const gridLayouts = [
     {
-        title: "Campus Moments",
-        category: "CAMPUS",
-        image: "/images/campus/campus.webp",
         size: { xs: 12, md: 7 },
         height: { xs: 260, md: 390 },
     },
     {
-        title: "Academic Activities",
-        category: "ACADEMICS",
-        image: "/images/campus/academics.webp",
         size: { xs: 12, md: 5 },
         height: { xs: 260, md: 390 },
     },
     {
-        title: "Student Activities",
-        category: "STUDENT LIFE",
-        image: "/images/campus/students.webp",
         size: { xs: 12, md: 4 },
         height: { xs: 260, md: 300 },
     },
     {
-        title: "Events and Celebrations",
-        category: "EVENTS",
-        image: "/images/campus/events.webp",
         size: { xs: 12, md: 4 },
         height: { xs: 260, md: 300 },
     },
     {
-        title: "Learning Together",
-        category: "LEARNING",
-        image: "/images/campus/learning.webp",
         size: { xs: 12, md: 4 },
         height: { xs: 260, md: 300 },
     },
 ];
 
 export default function CampusLifeSection() {
+    const [galleryItems, setGalleryItems] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        let active = true;
+
+        const loadEvents = async () => {
+            try {
+                const events = await getPublicEvents();
+
+                if (!active) return;
+
+                const items = events
+                    .filter((event) => event.coverImage)
+                    .slice(0, 5)
+                    .map((event, index) => ({
+                        ...event,
+                        category: event.category || "CAMPUS LIFE",
+                        image: event.coverImage,
+                        layout: gridLayouts[index],
+                    }));
+
+                setGalleryItems(items);
+            } catch (error) {
+                console.error("Unable to load homepage gallery:", error);
+            } finally {
+                if (active) setLoading(false);
+            }
+        };
+
+        loadEvents();
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    if (!loading && galleryItems.length === 0) {
+        return null;
+    }
+
     return (
         <Box
             component="section"
@@ -61,13 +92,15 @@ export default function CampusLifeSection() {
             }}
         >
             <Container maxWidth="xl">
-                {/* Heading */}
                 <Stack
                     direction={{ xs: "column", md: "row" }}
                     sx={{
                         justifyContent: "space-between",
-                        alignItems: { xs: "flex-start", md: "flex-end" },
-                        mb: 5
+                        alignItems: {
+                            xs: "flex-start",
+                            md: "flex-end",
+                        },
+                        mb: 5,
                     }}
                     spacing={3}
                 >
@@ -88,14 +121,22 @@ export default function CampusLifeSection() {
                             component="h2"
                             sx={{
                                 color: "#0B2D53",
-                                fontFamily: "var(--font-playfair), Georgia, serif",
-                                fontSize: { xs: 32, sm: 38, md: 44 },
+                                fontFamily:
+                                    "var(--font-playfair), Georgia, serif",
+                                fontSize: {
+                                    xs: 32,
+                                    sm: 38,
+                                    md: 44,
+                                },
                                 fontWeight: 700,
                                 lineHeight: 1.2,
                             }}
                         >
                             Moments that make
-                            <Box component="span" sx={{ color: "#880D2E" }}>
+                            <Box
+                                component="span"
+                                sx={{ color: "#880D2E" }}
+                            >
                                 {" "}memories.
                             </Box>
                         </Typography>
@@ -108,8 +149,8 @@ export default function CampusLifeSection() {
                                 lineHeight: 1.8,
                             }}
                         >
-                            Explore the experiences, activities and events that bring
-                            our college community together.
+                            Explore the experiences, activities and events
+                            that bring our college community together.
                         </Typography>
                     </Box>
 
@@ -127,77 +168,102 @@ export default function CampusLifeSection() {
                     </Button>
                 </Stack>
 
-                {/* Image grid */}
                 <Grid container spacing={2}>
-                    {galleryItems.map((item) => (
-                        <Grid key={item.title} size={item.size}>
-                            <Box
-                                sx={{
-                                    position: "relative",
-                                    height: item.height,
-                                    overflow: "hidden",
-                                    borderRadius: 2,
-                                    bgcolor: "#E9E5DC",
-                                    "&:hover img": {
-                                        transform: "scale(1.06)",
-                                    },
-                                    "&:hover .gallery-overlay": {
-                                        opacity: 1,
-                                    },
-                                }}
+                    {loading
+                        ? gridLayouts.map((layout, index) => (
+                            <Grid
+                                key={index}
+                                size={layout.size}
                             >
-                                <Image
-                                    src={item.image}
-                                    alt={item.title}
-                                    fill
-                                    sizes="(max-width: 900px) 100vw, 50vw"
-                                    style={{
-                                        objectFit: "cover",
-                                        transition: "transform 0.5s ease",
-                                    }}
+                                <Skeleton
+                                    variant="rounded"
+                                    height={layout.height}
+                                    sx={{ borderRadius: 2 }}
                                 />
-
+                            </Grid>
+                        ))
+                        : galleryItems.map((item) => (
+                            <Grid
+                                key={item.id}
+                                size={item.layout.size}
+                            >
                                 <Box
-                                    className="gallery-overlay"
+                                    component={Link}
+                                    href={`/gallery?event=${item.id}`}
                                     sx={{
-                                        position: "absolute",
-                                        inset: 0,
-                                        display: "flex",
-                                        flexDirection: "column",
-                                        justifyContent: "flex-end",
-                                        p: 3,
-                                        background:
-                                            "linear-gradient(0deg, rgba(7,31,58,0.85), transparent 75%)",
-                                        opacity: { xs: 1, md: 0.9 },
-                                        transition: "opacity 0.3s ease",
+                                        display: "block",
+                                        position: "relative",
+                                        height: item.layout.height,
+                                        overflow: "hidden",
+                                        borderRadius: 2,
+                                        bgcolor: "#E9E5DC",
+                                        textDecoration: "none",
+                                        "&:hover img": {
+                                            transform: "scale(1.06)",
+                                        },
+                                        "&:hover .gallery-overlay": {
+                                            opacity: 1,
+                                        },
                                     }}
                                 >
-                                    <Typography
-                                        sx={{
-                                            color: "#E5BD55",
-                                            fontSize: 10,
-                                            fontWeight: 700,
-                                            letterSpacing: 1.5,
-                                            mb: 0.7,
+                                    <Image
+                                        src={item.image}
+                                        alt={item.title}
+                                        fill
+                                        sizes="(max-width: 900px) 100vw, 50vw"
+                                        style={{
+                                            objectFit: "cover",
+                                            transition:
+                                                "transform 0.5s ease",
                                         }}
-                                    >
-                                        {item.category}
-                                    </Typography>
+                                    />
 
-                                    <Typography
+                                    <Box
+                                        className="gallery-overlay"
                                         sx={{
-                                            color: "#FFFFFF",
-                                            fontFamily: "var(--font-playfair), Georgia, serif",
-                                            fontSize: 22,
-                                            fontWeight: 700,
+                                            position: "absolute",
+                                            inset: 0,
+                                            display: "flex",
+                                            flexDirection: "column",
+                                            justifyContent: "flex-end",
+                                            p: 3,
+                                            background:
+                                                "linear-gradient(0deg, rgba(7,31,58,0.85), transparent 75%)",
+                                            opacity: {
+                                                xs: 1,
+                                                md: 0.9,
+                                            },
+                                            transition:
+                                                "opacity 0.3s ease",
                                         }}
                                     >
-                                        {item.title}
-                                    </Typography>
+                                        <Typography
+                                            sx={{
+                                                color: "#E5BD55",
+                                                fontSize: 10,
+                                                fontWeight: 700,
+                                                letterSpacing: 1.5,
+                                                mb: 0.7,
+                                            }}
+                                        >
+                                            {item.category.toUpperCase()}
+                                        </Typography>
+
+                                        <Typography
+                                            sx={{
+                                                color: "#FFFFFF",
+                                                fontFamily:
+                                                    "var(--font-playfair), Georgia, serif",
+                                                fontSize: 22,
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {item.title}
+                                        </Typography>
+                                    </Box>
                                 </Box>
-                            </Box>
-                        </Grid>
-                    ))}
+                            </Grid>
+                        ))}
                 </Grid>
             </Container>
         </Box>

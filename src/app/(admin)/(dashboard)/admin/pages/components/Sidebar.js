@@ -223,10 +223,12 @@ export default function Sidebar() {
 
             <ListItemText
               primary={page.title}
-              primaryTypographyProps={{
-                fontSize: 13,
-                fontWeight: isActive ? 600 : 400,
-                noWrap: true
+              slotProps={{
+                primary: {
+                  fontSize: 13,
+                  fontWeight: isActive ? 600 : 400,
+                  noWrap: true
+                }
               }}
             />
 
@@ -400,9 +402,11 @@ export default function Sidebar() {
 
                 <ListItemText
                   primary={category.name}
-                  primaryTypographyProps={{
-                    fontSize: 13,
-                    fontWeight: 700
+                  slotProps={{
+                    primary: {
+                      fontSize: 13,
+                      fontWeight: 700
+                    }
                   }}
                 />
 

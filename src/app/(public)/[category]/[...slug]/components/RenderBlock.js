@@ -791,8 +791,10 @@ export default function RenderBlock({ block }) {
 
                                         <ListItemText
                                             primary={item}
-                                            primaryTypographyProps={{
-                                                lineHeight: 1.7,
+                                            slotProps={{
+                                                primary: {
+                                                    lineHeight: 1.7,
+                                                }
                                             }}
                                         />
                                     </ListItem>

@@ -325,9 +325,11 @@ function DesktopPageItem({
             >
                 <ListItemText
                     primary={page.title}
-                    primaryTypographyProps={{
-                        fontSize: 13,
-                        fontWeight: active ? 700 : 500,
+                    slotProps={{
+                        primary: {
+                            fontSize: 13,
+                            fontWeight: active ? 700 : 500,
+                        }
                     }}
                 />
 
@@ -613,9 +615,11 @@ function MobilePageItem({
                 >
                     <ListItemText
                         primary={page.title}
-                        primaryTypographyProps={{
-                            fontSize: 13,
-                            fontWeight: active ? 700 : 400,
+                        slotProps={{
+                            primary: {
+                                fontSize: 13,
+                                fontWeight: active ? 700 : 400,
+                            }
                         }}
                     />
                 </ListItemButton>
@@ -778,9 +782,11 @@ function MobileCategory({
             >
                 <ListItemText
                     primary={category.name}
-                    primaryTypographyProps={{
-                        fontSize: 14,
-                        fontWeight: 700,
+                    slotProps={{
+                        primary: {
+                            fontSize: 14,
+                            fontWeight: 700,
+                        }
                     }}
                 />
 

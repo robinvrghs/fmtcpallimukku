@@ -21,7 +21,7 @@ const dashboardItems = [
     {
         title: 'Gallery',
         image: '/icons/teaching.png',
-        path: '/admin/gallery-manager',
+        path: '/admin/gallery',
     },
 
 ];
@@ -31,79 +31,76 @@ const Dashboard = () => {
     const router = useRouter();
 
     return (
-        <Box sx={{ minHeight: '100vh', p: 5 }}>
 
-            <Paper
-                sx={{
-                    borderRadius: 2,
-                    boxShadow: '4px 14px 28px rgba(0, 0, 0, 0.1)',
-                    p: 5
-                }}
+        <Paper
+            sx={{
+                borderRadius: 2,
+                boxShadow: '4px 14px 28px rgba(0, 0, 0, 0.1)',
+                p: 5, m: 3,
+            }}
+        >
+
+            <Typography variant="h6">
+                Website Manager
+            </Typography>
+            <Divider sx={{ mb: 5 }} />
+
+            <Stack
+                direction="row"
+                spacing={3}
+                useFlexGap
+                sx={{ flexWrap: "wrap" }}
             >
 
-                <Typography variant="h6">
-                    Website Manager
-                </Typography>
-                <Divider sx={{ mb: 5 }} />
+                {dashboardItems.map((item) => (
 
-                <Stack
-                    direction="row"
-                    spacing={3}
-                    useFlexGap
-                    flexWrap="wrap"
-                >
-
-                    {dashboardItems.map((item) => (
-
-                        <ButtonBase
-                            key={item.path}
-                            onClick={() => router.push(item.path)}
-                            sx={{ borderRadius: 2 }}
+                    <ButtonBase
+                        key={item.path}
+                        onClick={() => router.push(item.path)}
+                        sx={{ borderRadius: 2 }}
+                    >
+                        <Paper
+                            elevation={1}
+                            sx={{
+                                p: 2,
+                                width: 140,
+                                minHeight: 125,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 1,
+                                textAlign: 'center',
+                                transition: '0.2s',
+                                '&:hover': {
+                                    boxShadow: 4,
+                                    transform: 'translateY(-3px)',
+                                },
+                            }}
                         >
-                            <Paper
-                                elevation={1}
+
+                            <Avatar
+                                variant="square"
+                                src={item.image}
+                                alt={item.title}
                                 sx={{
-                                    p: 2,
-                                    width: 140,
-                                    minHeight: 125,
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: 1,
-                                    textAlign: 'center',
-                                    transition: '0.2s',
-                                    '&:hover': {
-                                        boxShadow: 4,
-                                        transform: 'translateY(-3px)',
-                                    },
+                                    width: 56,
+                                    height: 56,
                                 }}
-                            >
+                            />
 
-                                <Avatar
-                                    variant="square"
-                                    src={item.image}
-                                    alt={item.title}
-                                    sx={{
-                                        width: 56,
-                                        height: 56,
-                                    }}
-                                />
+                            <Typography variant="subtitle2">
+                                {item.title}
+                            </Typography>
 
-                                <Typography variant="subtitle2">
-                                    {item.title}
-                                </Typography>
+                        </Paper>
+                    </ButtonBase>
 
-                            </Paper>
-                        </ButtonBase>
+                ))}
 
-                    ))}
+            </Stack>
 
-                </Stack>
-
-            </Paper>
-
-        </Box>
+        </Paper>
     );
 };
 

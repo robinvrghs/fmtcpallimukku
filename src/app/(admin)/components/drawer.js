@@ -199,7 +199,7 @@ export default function MainDrawer() {
           <ListItem disablePadding sx={{ display: 'block' }}>
             <ListItemButton
               component={Link}
-              href="/admin/gallery-manager"
+              href="/admin/gallery"
               sx={{
                 display: 'block',
                 textAlign: 'center'

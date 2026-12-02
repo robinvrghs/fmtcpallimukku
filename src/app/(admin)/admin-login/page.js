@@ -326,14 +326,17 @@ export default function SignIn() {
                                 formik.errors.email
                             }
                             sx={fieldSx}
-                            InputProps={{
-                                startAdornment: (
-                                    <InputAdornment position="start">
-                                        <AccountCircleOutlined
-                                            sx={{ color: '#64748B' }}
-                                        />
-                                    </InputAdornment>
-                                ),
+                            slotProps={{
+                                input: {
+
+                                    startAdornment: (
+                                        <InputAdornment position="start">
+                                            <AccountCircleOutlined
+                                                sx={{ color: '#64748B' }}
+                                            />
+                                        </InputAdornment>
+                                    ),
+                                }
                             }}
                         />
 
@@ -368,33 +371,35 @@ export default function SignIn() {
                                 formik.errors.password
                             }
                             sx={fieldSx}
-                            InputProps={{
-                                startAdornment: (
-                                    <InputAdornment position="start">
-                                        <LockOutlined
-                                            sx={{ color: '#64748B' }}
-                                        />
-                                    </InputAdornment>
-                                ),
-                                endAdornment: (
-                                    <InputAdornment position="end">
-                                        <IconButton
-                                            onClick={() =>
-                                                setShowPassword(!showPassword)
-                                            }
-                                            edge="end"
-                                            aria-label={
-                                                showPassword
-                                                    ? 'Hide password'
-                                                    : 'Show password'
-                                            }
-                                        >
-                                            {showPassword
-                                                ? <VisibilityOffOutlined />
-                                                : <VisibilityOutlined />}
-                                        </IconButton>
-                                    </InputAdornment>
-                                ),
+                            slotProps={{
+                                input: {
+                                    startAdornment: (
+                                        <InputAdornment position="start">
+                                            <LockOutlined
+                                                sx={{ color: '#64748B' }}
+                                            />
+                                        </InputAdornment>
+                                    ),
+                                    endAdornment: (
+                                        <InputAdornment position="end">
+                                            <IconButton
+                                                onClick={() =>
+                                                    setShowPassword(!showPassword)
+                                                }
+                                                edge="end"
+                                                aria-label={
+                                                    showPassword
+                                                        ? 'Hide password'
+                                                        : 'Show password'
+                                                }
+                                            >
+                                                {showPassword
+                                                    ? <VisibilityOffOutlined />
+                                                    : <VisibilityOutlined />}
+                                            </IconButton>
+                                        </InputAdornment>
+                                    ),
+                                }
                             }}
                         />
 
